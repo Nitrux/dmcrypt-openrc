@@ -22,8 +22,8 @@ start() {
     local fail_marker="/tmp/.crypttab.fail.$$"
     rm -f "${fail_marker}"
 
-    sed 's/#.*//;/^$/d' "${CRYPTTAB_FILE}" | \
-    while IFS= read -r target source key_file options; do
+    { sed 's/#.*//;/^$/d' "${CRYPTTAB_FILE}" | \
+    while read -r target source key_file options; do
         [ -z "${target}" ] || [ -z "${source}" ] && continue
 
         if cryptsetup status "${target}" >/dev/null 2>&1; then
@@ -33,20 +33,23 @@ start() {
 
         einfo "  Activating ${target}"
 
-        [ "${key_file}" = "-" ] && key_file="none"
+        case "${source}" in
+            UUID=*) source="/dev/disk/by-uuid/${source#UUID=}" ;;
+        esac
+        set --
+        case ",${options}," in
+            *,luks,*) set -- --type luks ;;
+        esac
+        case "${key_file}" in
+            ""|none|-) ;;
+            *) set -- "$@" --key-file "${key_file}" ;;
+        esac
 
-        if [ -n "${options}" ]; then
-            # shellcheck disable=SC2086
-            set -- $options
-        else
-            set --
-        fi
-
-        if ! cryptsetup open --key-file "${key_file}" --try-empty-password "$@" "${source}" "${target}"; then
+        if ! cryptsetup open "$@" -- "${source}" "${target}" <&3; then
             ewarn "    Failed to activate ${target}"
             touch "${fail_marker}"
         fi
-    done
+    done; } 3<&0
 
     if [ -f "${fail_marker}" ]; then
         rm -f "${fail_marker}"
@@ -63,7 +66,7 @@ stop() {
 	ebegin "Closing encrypted devices from ${CRYPTTAB_FILE}"
 
 	tac "${CRYPTTAB_FILE}" | sed 's/#.*//;/^$/d' | \
-	while IFS= read -r target _; do
+	while read -r target _; do
 		[ -z "${target}" ] && continue
 
 		if cryptsetup status "${target}" >/dev/null 2>&1; then

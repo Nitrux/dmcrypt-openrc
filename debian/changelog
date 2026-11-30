@@ -1,3 +1,9 @@
+dmcrypt-openrc (0.1.10)  nitrux; urgency=medium
+
+  * Parse crypttab entries and unlock LUKS volumes with a key file or passphrase.
+
+ -- Uri Herrera <uri_herrera@nxos.org>  Sun, 29 Nov 2026 11:08:01 -0600
+
 dmcrypt-openrc (0.1.9)  nitrux; urgency=medium
 
   * Ensure dmeventd runs in the foreground.
